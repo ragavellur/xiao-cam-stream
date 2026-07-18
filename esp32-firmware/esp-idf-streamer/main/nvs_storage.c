@@ -113,8 +113,8 @@ bool nvs_load_stream_settings(uint16_t *resolution, uint8_t *quality, char *titl
     nvs_get_u8(s_nvs_handle, "cam_qual", quality);
     nvs_read_str("stream_title", title, title_len);
 
-    if (*resolution == 0) *resolution = CONFIG_CAMERA_FRAME_SIZE;
-    if (*quality == 0) *quality = CONFIG_CAMERA_JPEG_QUALITY;
+    *resolution = CONFIG_CAMERA_FRAME_SIZE;
+    *quality = CONFIG_CAMERA_JPEG_QUALITY;
     if (title[0] == '\0') strncpy(title, "ESP32 Live Stream", title_len);
     return true;
 }

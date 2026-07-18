@@ -1,6 +1,10 @@
 (() => {
     let ws = null;
     let audioCtx = null;
+    let audioGain = null;
+    let audioQueue = [];
+    let audioPlaying = false;
+    let nextPlayTime = 0;
     let videoImg = null;
     let prevUrl = null;
     let frameCount = 0;
@@ -40,8 +44,8 @@
         if (volumeSlider) {
             volumeSlider.addEventListener('input', (e) => {
                 volume = e.target.value / 100;
-                if (audioCtx) {
-                    audioCtx.volume = isMuted ? 0 : volume;
+                if (audioGain) {
+                    audioGain.gain.value = isMuted ? 0 : volume;
                 }
             });
         }
@@ -141,11 +145,18 @@
     }
 
     function handleAudioChunk(pcmData) {
-        if (isMuted) return;
+        if (isMuted || !pcmData || pcmData.byteLength < 2) return;
 
         try {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                audioGain = audioCtx.createGain();
+                audioGain.gain.value = volume;
+                audioGain.connect(audioCtx.destination);
+            }
+
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
             }
 
             const int16 = new Int16Array(pcmData);
@@ -157,17 +168,18 @@
             const buffer = audioCtx.createBuffer(1, float32.length, 16000);
             buffer.getChannelData(0).set(float32);
 
+            const now = audioCtx.currentTime;
+            if (nextPlayTime < now) {
+                nextPlayTime = now + 0.02;
+            }
+
             const source = audioCtx.createBufferSource();
             source.buffer = buffer;
+            source.connect(audioGain);
+            source.start(nextPlayTime);
 
-            const gainNode = audioCtx.createGain();
-            gainNode.gain.value = volume;
-
-            source.connect(gainNode);
-            gainNode.connect(audioCtx.destination);
-            source.start();
+            nextPlayTime += float32.length / 16000;
         } catch (e) {
-            // Audio playback failed silently
         }
     }
 
@@ -208,6 +220,9 @@
 
     function toggleMute() {
         isMuted = !isMuted;
+        if (audioGain) {
+            audioGain.gain.value = isMuted ? 0 : volume;
+        }
         const btn = document.getElementById('muteBtn');
         if (btn) {
             if (isMuted) {

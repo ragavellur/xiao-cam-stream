@@ -15,6 +15,8 @@ static const char *TAG = "audio_stream";
 #define MIC_DATA_PIN     41
 #define SAMPLE_RATE      16000
 #define PCM_BUF_SIZE     960
+#define DMA_BUF_COUNT    6
+#define DMA_BUF_LEN      1024
 
 static i2s_chan_handle_t s_rx_handle = NULL;
 static volatile bool s_audio_active = false;
@@ -33,6 +35,11 @@ static void audio_capture_task(void *arg)
                                           &bytes_read, pdMS_TO_TICKS(500));
         if (err != ESP_OK || bytes_read == 0) {
             continue;
+        }
+
+        int samples = bytes_read / sizeof(int16_t);
+        for (int i = 0; i < samples; i++) {
+            pcm_buf[i] = (int16_t)((uint16_t)pcm_buf[i] ^ 0x8000);
         }
 
         xSemaphoreTake(s_client_mutex, portMAX_DELAY);
@@ -137,6 +144,8 @@ bool audio_stream_init(void)
 
     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     chan_cfg.auto_clear = true;
+    chan_cfg.dma_desc_num = DMA_BUF_COUNT;
+    chan_cfg.dma_frame_num = DMA_BUF_LEN;
     esp_err_t err = i2s_new_channel(&chan_cfg, NULL, &s_rx_handle);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "I2S new channel failed: %d", err);
@@ -145,12 +154,12 @@ bool audio_stream_init(void)
 
     i2s_pdm_rx_config_t pdm_cfg = {
         .clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(SAMPLE_RATE),
-        .slot_cfg = I2S_PDM_RX_SLOT_PCM_FMT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT,
-                                                             I2S_SLOT_MODE_MONO),
+        .slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT,
+                                                    I2S_SLOT_MODE_MONO),
         .gpio_cfg = {
             .clk = MIC_CLK_PIN,
             .din = MIC_DATA_PIN,
-            .invert_flags.clk_inv = false,
+            .invert_flags.clk_inv = true,
         },
     };
     err = i2s_channel_init_pdm_rx_mode(s_rx_handle, &pdm_cfg);

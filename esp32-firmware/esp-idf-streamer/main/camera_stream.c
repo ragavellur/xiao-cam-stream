@@ -53,7 +53,7 @@ static void raw_stream_client(void *arg)
         send(fd, buf, blen, 0);
         send(fd, (const char *)fb->buf, fb->len, 0);
         esp_camera_fb_return(fb);
-        vTaskDelay(pdMS_TO_TICKS(33));
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 
     shutdown(fd, 0);
@@ -119,7 +119,7 @@ static esp_err_t stream_handler(httpd_req_t *req)
         if (res == ESP_OK) res = httpd_resp_send_chunk(req, (const char *)fb->buf, fb->len);
         esp_camera_fb_return(fb);
         if (res != ESP_OK) break;
-        vTaskDelay(pdMS_TO_TICKS(33));
+        vTaskDelay(pdMS_TO_TICKS(5));
     }
     s_streaming = false;
     return res;

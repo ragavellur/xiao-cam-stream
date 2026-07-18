@@ -27,10 +27,10 @@ menu "XIAO ESP32S3 Camera Streamer"
 
     config CAMERA_JPEG_QUALITY
         int "JPEG Quality (0=best, 63=worst)"
-        default 8
+        default 12
         help
             JPEG compression quality for camera frames.
-            8 = high quality, good balance of size vs clarity.
+            12 = good quality, fast enough for 15+ FPS at 720p.
 
     config RELAY_SERVER_IP
         string "Relay Server IP Address"
