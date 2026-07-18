@@ -30,7 +30,7 @@ func main() {
 
 	registry := tcp.NewDeviceRegistry()
 
-	puller := mjpeg.NewPuller(cfg.StreamURL, hub, registry)
+	puller := mjpeg.NewPuller(cfg.StreamURL, cfg.AudioURL, hub, registry)
 	go puller.Run()
 
 	go func() {

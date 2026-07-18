@@ -12,6 +12,7 @@ type Config struct {
 	FrameBuffer   int
 	DeviceTimeout int
 	StreamURL     string
+	AudioURL      string
 }
 
 func Load() *Config {
@@ -22,6 +23,7 @@ func Load() *Config {
 		FrameBuffer:   getEnvInt("FRAME_BUFFER", 30),
 		DeviceTimeout: getEnvInt("DEVICE_TIMEOUT", 10),
 		StreamURL:     getEnvString("STREAM_URL", "http://192.168.200.196/stream"),
+		AudioURL:      getEnvString("AUDIO_URL", "http://192.168.200.196:82/audio"),
 	}
 	return cfg
 }

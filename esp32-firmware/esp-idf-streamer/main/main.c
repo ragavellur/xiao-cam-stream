@@ -7,6 +7,7 @@
 #include "nvs_storage.h"
 #include "wifi_manager.h"
 #include "camera_stream.h"
+#include "audio_stream.h"
 #include "web_server.h"
 
 static const char *TAG = "main";
@@ -15,7 +16,7 @@ static httpd_handle_t s_web_server = NULL;
 
 static void start_streaming(void)
 {
-    ESP_LOGI(TAG, "Streaming mode: MJPEG pull (no push)");
+    ESP_LOGI(TAG, "Streaming mode: MJPEG pull + audio (no push)");
 }
 
 bool main_is_streaming(void) { return camera_stream_push_is_active(); }
@@ -32,16 +33,20 @@ static void setup(void)
         ESP_LOGE(TAG, "Camera failed");
         return;
     }
+    if (!audio_stream_init()) {
+        ESP_LOGW(TAG, "Audio init failed, continuing without audio");
+    }
     web_server_init(&s_config);
     s_web_server = web_server_start();
     camera_stream_start(s_web_server);
+    audio_stream_start(s_web_server);
     start_streaming();
     ESP_LOGI(TAG, "Ready at http://%s/", wifi_manager_get_ip());
 }
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "=== ESP32S3 CAMERA ===");
+    ESP_LOGI(TAG, "=== ESP32S3 CAMERA + AUDIO ===");
     nvs_storage_init();
     nvs_load_config(&s_config);
     wifi_manager_init(on_wifi);

@@ -10,6 +10,12 @@ ec2-server/xiao-cam-stream
 *.test
 *.out
 
+# ESP-IDF build artifacts
+esp32-firmware/esp-idf-streamer/build/
+esp32-firmware/esp-idf-streamer/managed_components/
+esp32-firmware/esp-idf-streamer/sdkconfig
+esp32-firmware/esp-idf-streamer/dependencies.lock
+
 # Arduino build artifacts
 esp32-firmware/xiao_cam/build/
 esp32-firmware/xiao_cam/.build/

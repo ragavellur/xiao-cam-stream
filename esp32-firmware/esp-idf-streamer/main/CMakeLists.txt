@@ -5,6 +5,7 @@ idf_component_register(
         "wifi_manager.c"
         "camera_stream.c"
         "web_server.c"
+        "audio_stream.c"
     INCLUDE_DIRS
         "."
     REQUIRES
@@ -19,4 +20,5 @@ idf_component_register(
         mdns
         lwip
         esp32-camera
+        esp_driver_i2s
 )

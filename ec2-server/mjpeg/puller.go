@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ragavellur/xiao-cam-stream/server/tcp"
@@ -17,47 +18,63 @@ import (
 const (
 	deviceID   = "xiao-esp32s3"
 	deviceName = "XIAO ESP32S3"
-	frameType  = 0x01
+	videoFrame = 0x01
+	audioFrame = 0x02
 )
 
 type Puller struct {
 	streamURL string
+	audioURL  string
 	hub       *ws.Hub
 	registry  *tcp.DeviceRegistry
 }
 
-func NewPuller(streamURL string, hub *ws.Hub, registry *tcp.DeviceRegistry) *Puller {
+func NewPuller(streamURL string, audioURL string, hub *ws.Hub, registry *tcp.DeviceRegistry) *Puller {
 	return &Puller{
 		streamURL: streamURL,
+		audioURL:  audioURL,
 		hub:       hub,
 		registry:  registry,
 	}
 }
 
 func (p *Puller) Run() {
-	for {
-		p.pullStream()
-		log.Printf("MJPEG stream disconnected, reconnecting in 3s...")
-		time.Sleep(3 * time.Second)
-	}
+	var wg sync.WaitGroup
+
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for {
+			p.pullVideoStream()
+			log.Printf("Video stream disconnected, reconnecting in 3s...")
+			time.Sleep(3 * time.Second)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for {
+			p.pullAudioStream()
+			log.Printf("Audio stream disconnected, reconnecting in 3s...")
+			time.Sleep(3 * time.Second)
+		}
+	}()
+
+	wg.Wait()
 }
 
-func (p *Puller) pullStream() {
-	log.Printf("Connecting to MJPEG stream: %s", p.streamURL)
+func (p *Puller) pullVideoStream() {
+	log.Printf("Connecting to video stream: %s", p.streamURL)
 
-	client := &http.Client{
-		Timeout: 0,
-	}
-
+	client := &http.Client{Timeout: 0}
 	resp, err := client.Get(p.streamURL)
 	if err != nil {
-		log.Printf("MJPEG GET failed: %v", err)
+		log.Printf("Video GET failed: %v", err)
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != 200 {
-		log.Printf("MJPEG stream returned status %d", resp.StatusCode)
+		log.Printf("Video stream returned status %d", resp.StatusCode)
 		return
 	}
 
@@ -68,7 +85,7 @@ func (p *Puller) pullStream() {
 		return
 	}
 
-	log.Printf("MJPEG stream connected (boundary=%s)", boundary)
+	log.Printf("Video stream connected (boundary=%s)", boundary)
 	device := p.registry.Register(deviceID, deviceName)
 	defer p.registry.MarkOffline(deviceID)
 
@@ -79,7 +96,7 @@ func (p *Puller) pullStream() {
 		partData, err := readMJPEGPart(reader, delimiter)
 		if err != nil {
 			if err != io.EOF {
-				log.Printf("MJPEG read error: %v", err)
+				log.Printf("Video read error: %v", err)
 			}
 			return
 		}
@@ -89,18 +106,52 @@ func (p *Puller) pullStream() {
 		}
 
 		frame := &tcp.Frame{
-			Type:      frameType,
+			Type:      videoFrame,
 			Timestamp: 0,
 			Data:      partData,
 		}
 		device.UpdateFrame(frame)
-		p.hub.BroadcastToDevice(deviceID, frameType, partData)
+		p.hub.BroadcastToDevice(deviceID, videoFrame, partData)
+	}
+}
+
+func (p *Puller) pullAudioStream() {
+	log.Printf("Connecting to audio stream: %s", p.audioURL)
+
+	client := &http.Client{Timeout: 0}
+	resp, err := client.Get(p.audioURL)
+	if err != nil {
+		log.Printf("Audio GET failed: %v", err)
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		log.Printf("Audio stream returned status %d", resp.StatusCode)
+		return
+	}
+
+	log.Printf("Audio stream connected")
+	reader := bufio.NewReader(resp.Body)
+
+	for {
+		partData, err := readAudioPart(reader)
+		if err != nil {
+			if err != io.EOF {
+				log.Printf("Audio read error: %v", err)
+			}
+			return
+		}
+
+		if len(partData) < 10 {
+			continue
+		}
+
+		p.hub.BroadcastToDevice(deviceID, audioFrame, partData)
 	}
 }
 
 func readMJPEGPart(reader *bufio.Reader, delimiter []byte) ([]byte, error) {
-	// Skip until we find the boundary delimiter
-	// The stream format is: \r\n--boundary\r\nContent-Type: image/jpeg\r\nContent-Length: N\r\n\r\n<jpeg>
 	for {
 		line, err := reader.ReadString('\n')
 		if err != nil {
@@ -116,17 +167,47 @@ func readMJPEGPart(reader *bufio.Reader, delimiter []byte) ([]byte, error) {
 				continue
 			}
 
-			// Read the blank line after headers
 			_, err = reader.ReadString('\n')
 			if err != nil {
 				return nil, err
 			}
 
-			// Read exactly 'length' bytes of JPEG data
 			buf := make([]byte, length)
 			_, err = io.ReadFull(reader, buf)
 			if err != nil {
 				return nil, fmt.Errorf("read JPEG payload: %w", err)
+			}
+
+			return buf, nil
+		}
+	}
+}
+
+func readAudioPart(reader *bufio.Reader) ([]byte, error) {
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return nil, err
+		}
+
+		line = strings.TrimRight(line, "\r\n")
+
+		if strings.HasPrefix(line, "Content-Length:") {
+			lengthStr := strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:"))
+			length, err := strconv.Atoi(lengthStr)
+			if err != nil {
+				continue
+			}
+
+			_, err = reader.ReadString('\n')
+			if err != nil {
+				return nil, err
+			}
+
+			buf := make([]byte, length)
+			_, err = io.ReadFull(reader, buf)
+			if err != nil {
+				return nil, fmt.Errorf("read audio payload: %w", err)
 			}
 
 			return buf, nil
