@@ -8,6 +8,7 @@
 #include "camera_handler.h"
 #include "audio_handler.h"
 #include "stream_client.h"
+#include "stream_pipeline.h"
 #include "config_manager.h"
 #include "wifi_manager.h"
 
@@ -396,6 +397,8 @@ static void handleApiStatus() {
     json += "\"stream_connected\":" + String(streamIsConnected() ? "true" : "false") + ",";
     json += "\"resolution\":\"" + String(getResolutionName(currentConfig.camera_res)) + "\",";
     json += "\"fps\":" + String(currentConfig.fps_target) + ",";
+    json += "\"queue_depth\":" + String(pipelineDepth()) + ",";
+    json += "\"frames_dropped\":" + String(pipelineDropped()) + ",";
     json += "\"uptime_ms\":" + String(millis()) + ",";
     json += "\"free_heap\":" + String(ESP.getFreeHeap());
     json += "}";

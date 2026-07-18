@@ -26,22 +26,22 @@ bool cameraInit() {
     config.pin_sccb_scl = SIOC_PIN;
     config.pin_pwdn = PWDN_PIN;
     config.pin_reset = RESET_PIN;
-    config.xclk_freq_hz = 20000000;
+    config.xclk_freq_hz = DEFAULT_XCLK_FREQ;
     config.pixel_format = PIXFORMAT_JPEG;
-    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+    config.grab_mode = CAMERA_GRAB_LATEST;
     config.fb_location = CAMERA_FB_IN_PSRAM;
-    config.jpeg_quality = 12;
+    config.jpeg_quality = DEFAULT_JPEG_QUALITY;
     config.fb_count = 2;
 
     if (psramFound()) {
-        config.frame_size = FRAMESIZE_QVGA;
-        config.jpeg_quality = 12;
-        ESP_LOGI(TAG, "PSRAM found, using larger buffers");
+        config.frame_size = FRAMESIZE_VGA;
+        config.fb_count = 3;
+        ESP_LOGI(TAG, "PSRAM found, using VGA with triple buffer");
     } else {
-        config.frame_size = FRAMESIZE_QQVGA;
+        config.frame_size = FRAMESIZE_QVGA;
         config.jpeg_quality = 14;
         config.fb_count = 1;
-        ESP_LOGW(TAG, "No PSRAM, reducing buffer config");
+        ESP_LOGW(TAG, "No PSRAM, reducing to QVGA");
     }
 
     esp_err_t err = esp_camera_init(&config);
@@ -58,6 +58,7 @@ bool cameraInit() {
         s->set_vflip(s, 0);
         s->set_hmirror(s, 0);
         s->set_framesize(s, config.frame_size);
+        s->set_quality(s, DEFAULT_JPEG_QUALITY);
     }
 
     cameraInitialized = true;

@@ -44,9 +44,13 @@
 #define DEFAULT_STREAM_SERVER  "stream1.vellur.in"
 #define DEFAULT_STREAM_PORT    9000
 
-// Default camera settings
-#define DEFAULT_RESOLUTION  FRAMESIZE_QVGA
+// Default camera settings — VGA with good quality
+#define DEFAULT_RESOLUTION  FRAMESIZE_VGA
 #define DEFAULT_FPS         10
+
+// Camera quality defaults
+#define DEFAULT_JPEG_QUALITY  10
+#define DEFAULT_XCLK_FREQ     20000000
 
 // Audio settings
 #define AUDIO_SAMPLE_RATE   16000
@@ -73,6 +77,16 @@
 // Packet types
 #define PKT_TYPE_VIDEO   0x01
 #define PKT_TYPE_AUDIO   0x02
+
+// Pipeline settings
+#define STREAM_QUEUE_DEPTH      10
+#define STREAM_SEND_BUFFER_SIZE 4096
+#define STREAM_CORE_CAPTURE     1
+#define STREAM_CORE_SEND        0
+#define TASK_CAPTURE_PRIORITY   5
+#define TASK_SEND_PRIORITY      4
+#define TASK_STACK_CAPTURE      8192
+#define TASK_STACK_SEND         4096
 
 // NVS namespace
 #define NVS_NAMESPACE    "xiao-cam"
