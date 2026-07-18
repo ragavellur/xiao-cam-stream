@@ -32,3 +32,4 @@ Thumbs.db
 *.key
 *.pem
 .env
+ec2-server/xiao-cam-server

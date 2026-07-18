@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 )
 
 var (
@@ -78,15 +79,18 @@ func ReadFrame(r io.Reader) (*Frame, error) {
 
 	tsBytes := make([]byte, 4)
 	if _, err := io.ReadFull(r, tsBytes); err != nil {
-		return nil, fmt.Errorf("read timestamp: %w", err)
+		return nil, fmt.Errorf("read timestamp (got type=0x%02X): %w", typeByte[0], err)
 	}
-	timestamp := binary.BigEndian.Uint32(tsBytes)
+	timestamp := binary.LittleEndian.Uint32(tsBytes)
 
 	sizeBytes := make([]byte, 4)
 	if _, err := io.ReadFull(r, sizeBytes); err != nil {
-		return nil, fmt.Errorf("read size: %w", err)
+		return nil, fmt.Errorf("read size (type=0x%02X ts=%d): %w", typeByte[0], timestamp, err)
 	}
-	size := binary.BigEndian.Uint32(sizeBytes)
+	size := binary.LittleEndian.Uint32(sizeBytes)
+
+	log.Printf("frame from device: type=0x%02X size=%d ts=%d",
+		typeByte[0], size, timestamp)
 
 	if size > 10*1024*1024 {
 		return nil, fmt.Errorf("frame too large: %d bytes", size)
@@ -94,7 +98,7 @@ func ReadFrame(r io.Reader) (*Frame, error) {
 
 	data := make([]byte, size)
 	if _, err := io.ReadFull(r, data); err != nil {
-		return nil, fmt.Errorf("read payload: %w", err)
+		return nil, fmt.Errorf("read payload (size=%d, type=0x%02X): %w", size, typeByte[0], err)
 	}
 
 	return &Frame{

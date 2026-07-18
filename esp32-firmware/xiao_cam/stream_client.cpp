@@ -70,6 +70,7 @@ bool streamConnect(const char* server, uint16_t port) {
         return false;
     }
     tcpClient.setTimeout(5000);
+    tcpClient.setNoDelay(true);
 
     uint8_t handshake[STREAM_MAGIC_LEN + 1 + STREAM_DEVICE_ID_LEN + STREAM_DEVICE_NAME_LEN];
     memset(handshake, 0, sizeof(handshake));
@@ -131,8 +132,7 @@ bool streamConnect(const char* server, uint16_t port) {
 }
 
 bool streamSendFrame(uint8_t type, const uint8_t* data, size_t len) {
-    if (!connected || !tcpClient.connected()) {
-        connected = false;
+    if (!connected) {
         return false;
     }
 
@@ -153,18 +153,19 @@ bool streamSendFrame(uint8_t type, const uint8_t* data, size_t len) {
 
     size_t headerWritten = tcpClient.write(header, sizeof(header));
     if (headerWritten != sizeof(header)) {
-        ESP_LOGE(TAG, "Failed to send packet header");
+        ESP_LOGE(TAG, "Send: header write failed (%d/%d)", headerWritten, sizeof(header));
         connected = false;
         return false;
     }
 
     size_t payloadWritten = tcpClient.write(data, len);
     if (payloadWritten != len) {
-        ESP_LOGE(TAG, "Failed to send payload (%d/%d)", payloadWritten, len);
+        ESP_LOGE(TAG, "Send: payload write failed (%d/%d)", payloadWritten, len);
         connected = false;
         return false;
     }
 
+    tcpClient.flush();
     return true;
 }
 
@@ -177,9 +178,6 @@ void streamDisconnect() {
 }
 
 bool streamIsConnected() {
-    if (connected && !tcpClient.connected()) {
-        connected = false;
-    }
     return connected;
 }
 
@@ -200,6 +198,7 @@ void streamReconnect() {
         connected = true;
 
         tcpClient.setTimeout(5000);
+        tcpClient.setNoDelay(true);
 
         uint8_t handshake[STREAM_MAGIC_LEN + 1 + STREAM_DEVICE_ID_LEN + STREAM_DEVICE_NAME_LEN];
         memset(handshake, 0, sizeof(handshake));

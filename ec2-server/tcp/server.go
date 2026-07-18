@@ -73,16 +73,16 @@ func (s *Server) handleConn(conn net.Conn) {
 	log.Printf("device registered: %s (%s) from %s", deviceID, deviceName, remoteAddr)
 
 	for {
-		conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+		conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 		frame, err := ReadFrame(conn)
 		if err != nil {
 			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+				log.Printf("frame read timeout from %s (no data for 60s)", deviceID)
 				continue
 			}
 			log.Printf("frame read error from %s: %v", deviceID, err)
 			break
 		}
-
 		device.UpdateFrame(frame)
 		s.hub.BroadcastToDevice(deviceID, frame.Type, frame.Data)
 	}

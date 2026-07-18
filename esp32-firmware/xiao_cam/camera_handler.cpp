@@ -28,20 +28,20 @@ bool cameraInit() {
     config.pin_reset = RESET_PIN;
     config.xclk_freq_hz = DEFAULT_XCLK_FREQ;
     config.pixel_format = PIXFORMAT_JPEG;
-    config.grab_mode = CAMERA_GRAB_LATEST;
+    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
     config.fb_location = CAMERA_FB_IN_PSRAM;
     config.jpeg_quality = DEFAULT_JPEG_QUALITY;
     config.fb_count = 2;
 
     if (psramFound()) {
         config.frame_size = FRAMESIZE_VGA;
-        config.fb_count = 3;
-        ESP_LOGI(TAG, "PSRAM found, using VGA with triple buffer");
+        config.fb_count = 2;
+        ESP_LOGI(TAG, "PSRAM found, using VGA with double buffer");
     } else {
-        config.frame_size = FRAMESIZE_QVGA;
+        config.frame_size = FRAMESIZE_QQVGA;
         config.jpeg_quality = 14;
         config.fb_count = 1;
-        ESP_LOGW(TAG, "No PSRAM, reducing to QVGA");
+        ESP_LOGW(TAG, "No PSRAM, reducing to QQVGA");
     }
 
     esp_err_t err = esp_camera_init(&config);
