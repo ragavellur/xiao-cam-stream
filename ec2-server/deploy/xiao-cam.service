@@ -1,0 +1,19 @@
+[Unit]
+Description=XIAO CAM Stream Server
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/xiao-cam
+ExecStart=/opt/xiao-cam/xiao-cam-stream
+Restart=always
+RestartSec=5
+Environment=TCP_PORT=9000
+Environment=HTTP_PORT=8080
+Environment=MAX_VIEWERS=50
+Environment=FRAME_BUFFER=30
+Environment=DEVICE_TIMEOUT=10
+
+[Install]
+WantedBy=multi-user.target

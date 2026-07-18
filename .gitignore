@@ -1,0 +1,34 @@
+# Compiled Go binary
+ec2-server/xiao-cam-stream
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Arduino build artifacts
+esp32-firmware/xiao_cam/build/
+esp32-firmware/xiao_cam/.build/
+esp32-firmware/xiao_cam/.pio/
+esp32-firmware/xiao_cam/.pioenvs/
+esp32-firmware/xiao_cam/.piolibdeps/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets - never commit
+*.key
+*.pem
+.env

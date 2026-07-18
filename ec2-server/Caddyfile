@@ -1,0 +1,16 @@
+stream1.vellur.in {
+    reverse_proxy localhost:8080 {
+        transport http {
+            read_buffer  1048576
+            write_buffer 1048576
+        }
+    }
+
+    encode gzip
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}
