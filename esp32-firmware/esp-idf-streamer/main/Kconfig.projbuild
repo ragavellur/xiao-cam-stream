@@ -1,0 +1,47 @@
+menu "XIAO ESP32S3 Camera Streamer"
+
+    config WIFI_AP_SSID
+        string "AP SSID"
+        default "ESP32-Streamer"
+        help
+            WiFi SSID for the configuration access point.
+
+    config WIFI_AP_PASSWORD
+        string "AP Password"
+        default ""
+        help
+            WiFi password for AP mode. Empty = open network.
+
+    config WEB_SERVER_PORT
+        int "Web Server Port"
+        default 80
+        help
+            HTTP port for the configuration portal.
+
+    config CAMERA_FRAME_SIZE
+        int "Camera Frame Size (0=QQVGA..13=QXGA)"
+        default 9
+        help
+            OV3660 frame size enum value.
+            9 = FRAMESIZE_HD (1280x720, recommended for live streaming)
+
+    config CAMERA_JPEG_QUALITY
+        int "JPEG Quality (0=best, 63=worst)"
+        default 8
+        help
+            JPEG compression quality for camera frames.
+            8 = high quality, good balance of size vs clarity.
+
+    config RELAY_SERVER_IP
+        string "Relay Server IP Address"
+        default "16.170.253.170"
+        help
+            Public IP of the relay server that receives the MJPEG push.
+
+    config RELAY_PUSH_PORT
+        int "Relay Push Port"
+        default 8080
+        help
+            TCP port on the relay server that accepts MJPEG push from ESP32.
+
+endmenu

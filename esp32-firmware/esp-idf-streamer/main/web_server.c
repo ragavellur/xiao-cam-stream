@@ -173,7 +173,7 @@ static const char INDEX_HTML[] = "<!DOCTYPE html><html><head><meta charset='UTF-
 "wg_endpoint:document.getElementById('wg-endpoint').value"
 "};"
 "fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})"
-".then(r=>r.json()).then(d=>alert(d.success?'Saved! Reboot to apply.':'Failed'));}"
+".then(r=>r.json()).then(d=>{if(d.success){alert('Saved! Rebooting...');setTimeout(function(){fetch('/api/reboot',{method:'POST'})},500)}else{alert('Failed')}});}"
 "function goLive(){fetch('/api/stream/start',{method:'POST'}).then(r=>r.json())"
 ".then(d=>{updateStatus();if(d.success){document.getElementById('btn-go-live').style.display='none';"
 "document.getElementById('btn-stop').style.display='block';}"
@@ -529,6 +529,21 @@ static esp_err_t stream_stop_handler(httpd_req_t *req)
     return res;
 }
 
+static esp_err_t reboot_handler(httpd_req_t *req)
+{
+    cJSON *resp = cJSON_CreateObject();
+    cJSON_AddBoolToObject(resp, "success", true);
+    char *json_str = cJSON_PrintUnformatted(resp);
+    cJSON_Delete(resp);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    httpd_resp_send(req, json_str, strlen(json_str));
+    free(json_str);
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    esp_restart();
+    return ESP_OK;
+}
+
 void web_server_init(const streamer_config_t *config)
 {
     memcpy(&s_config, config, sizeof(streamer_config_t));
@@ -537,7 +552,7 @@ void web_server_init(const streamer_config_t *config)
 httpd_handle_t web_server_start(void)
 {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_uri_handlers = 12;
+    config.max_uri_handlers = 14;
     config.stack_size = 8192;
     config.lru_purge_enable = true;
     config.max_open_sockets = 8;
@@ -559,6 +574,7 @@ httpd_handle_t web_server_start(void)
         { .uri = "/api/settings",  .method = HTTP_POST,   .handler = settings_handler },
         { .uri = "/api/stream/start", .method = HTTP_POST,.handler = stream_start_handler },
         { .uri = "/api/stream/stop",  .method = HTTP_POST,.handler = stream_stop_handler },
+        { .uri = "/api/reboot",       .method = HTTP_POST,.handler = reboot_handler },
     };
 
     for (int i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {

@@ -144,14 +144,14 @@ bool camera_stream_init(uint16_t resolution, uint8_t quality)
         .ledc_timer   = LEDC_TIMER_0,
         .pin_d0=15,.pin_d1=17,.pin_d2=18,.pin_d3=16,.pin_d4=14,.pin_d5=12,.pin_d6=11,.pin_d7=48,
         .pin_xclk=10,.pin_pclk=13,.pin_vsync=38,.pin_href=47,.pin_sccb_sda=40,.pin_sccb_scl=39,
-        .pin_pwdn=-1,.pin_reset=-1,.xclk_freq_hz=20000000,.pixel_format=PIXFORMAT_JPEG,
-        .frame_size=(framesize_t)resolution,.jpeg_quality=quality,.fb_count=2,
+        .pin_pwdn=-1,.pin_reset=-1,.xclk_freq_hz=24000000,.pixel_format=PIXFORMAT_JPEG,
+        .frame_size=(framesize_t)resolution,.jpeg_quality=quality,.fb_count=3,
         .fb_location=CAMERA_FB_IN_PSRAM,.grab_mode=CAMERA_GRAB_WHEN_EMPTY,
     };
     esp_err_t err = esp_camera_init(&config);
     if (err != ESP_OK) { ESP_LOGE(TAG, "Camera init failed: 0x%x", err); return false; }
     sensor_t *s = esp_camera_sensor_get();
-    if (s) { s->set_vflip(s, 1); s->set_hmirror(s, 1); s->set_brightness(s, 1); s->set_saturation(s, -2); }
+    if (s) { s->set_vflip(s, 1); s->set_hmirror(s, 1); s->set_brightness(s, 2); s->set_saturation(s, 0); s->set_contrast(s, 1); }
     s_camera_initialized = true;
     ESP_LOGI(TAG, "Camera init OK: res=%d, quality=%d", resolution, quality);
     return true;
