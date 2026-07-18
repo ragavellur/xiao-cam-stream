@@ -29,7 +29,7 @@ func HandleStatus(hub *ws.Hub, registry *tcp.DeviceRegistry) http.HandlerFunc {
 		devices := registry.List()
 		connected := 0
 		for _, d := range devices {
-			if d.Connected {
+			if d.IsConnected() {
 				connected++
 			}
 		}
@@ -59,15 +59,16 @@ func HandleDeviceList(registry *tcp.DeviceRegistry, hub *ws.Hub) http.HandlerFun
 		devices := registry.List()
 		result := make([]DeviceInfo, 0, len(devices))
 		for _, d := range devices {
+			lastFrame := d.GetLastFrameAt()
 			info := DeviceInfo{
 				ID:        d.ID,
-				Name:      d.Name,
-				Connected: d.Connected,
-				LastFrame: d.LastFrameAt.Format(time.RFC3339),
+				Name:      d.GetName(),
+				Connected: d.IsConnected(),
+				LastFrame: lastFrame.Format(time.RFC3339),
 				FPS:       0,
 			}
-			if d.Connected && !d.LastFrameAt.IsZero() {
-				elapsed := time.Since(d.LastFrameAt).Seconds()
+			if d.IsConnected() && !lastFrame.IsZero() {
+				elapsed := time.Since(lastFrame).Seconds()
 				if elapsed > 0 && elapsed < 60 {
 					info.FPS = hub.ClientCount(d.ID)
 				}
@@ -91,9 +92,9 @@ func handleDeviceDetail(w http.ResponseWriter, registry *tcp.DeviceRegistry, dev
 
 	info := DeviceInfo{
 		ID:        dev.ID,
-		Name:      dev.Name,
-		Connected: dev.Connected,
-		LastFrame: dev.LastFrameAt.Format(time.RFC3339),
+		Name:      dev.GetName(),
+		Connected: dev.IsConnected(),
+		LastFrame: dev.GetLastFrameAt().Format(time.RFC3339),
 		FPS:       hub.ClientCount(deviceID),
 	}
 

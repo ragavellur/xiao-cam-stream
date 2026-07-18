@@ -40,6 +40,24 @@ func (d *Device) SetConnected(connected bool) {
 	}
 }
 
+func (d *Device) IsConnected() bool {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.Connected
+}
+
+func (d *Device) GetName() string {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.Name
+}
+
+func (d *Device) GetLastFrameAt() time.Time {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.LastFrameAt
+}
+
 type DeviceRegistry struct {
 	devices map[string]*Device
 	mu      sync.RWMutex
@@ -103,11 +121,7 @@ func (r *DeviceRegistry) CheckTimeouts(timeoutSec int) {
 	defer r.mu.RUnlock()
 	timeout := time.Duration(timeoutSec) * time.Second
 	for _, dev := range r.devices {
-		dev.mu.RLock()
-		connected := dev.Connected
-		lastFrame := dev.LastFrameAt
-		dev.mu.RUnlock()
-		if connected && time.Since(lastFrame) > timeout {
+		if dev.IsConnected() && time.Since(dev.GetLastFrameAt()) > timeout {
 			dev.SetConnected(false)
 		}
 	}

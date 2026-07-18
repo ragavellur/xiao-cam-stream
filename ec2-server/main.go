@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ragavellur/xiao-cam-stream/server/config"
 	httpd "github.com/ragavellur/xiao-cam-stream/server/http"
 	"github.com/ragavellur/xiao-cam-stream/server/tcp"
 	"github.com/ragavellur/xiao-cam-stream/server/web"
@@ -21,13 +22,15 @@ func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	log.Println("Starting XIAO CAM Stream Server...")
 
+	cfg := config.Load()
+
 	hub := ws.NewHub()
 	go hub.Run()
 
 	registry := tcp.NewDeviceRegistry()
 
 	tcpServer := tcp.NewServer(registry, hub)
-	if err := tcpServer.Listen(9000); err != nil {
+	if err := tcpServer.Listen(cfg.TCPPort); err != nil {
 		log.Fatalf("Failed to start TCP server: %v", err)
 	}
 	go tcpServer.Accept()
@@ -36,7 +39,7 @@ func main() {
 		ticker := time.NewTicker(5 * time.Second)
 		defer ticker.Stop()
 		for range ticker.C {
-			registry.CheckTimeouts(10)
+			registry.CheckTimeouts(cfg.DeviceTimeout)
 		}
 	}()
 
@@ -46,7 +49,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	httpd.SetupRoutes(mux, hub, registry, nil, staticFS, web.TemplatesFS)
+	httpd.SetupRoutes(mux, hub, registry, cfg, staticFS, web.TemplatesFS)
 
 	handler := httpd.RecoveryMiddleware(
 		httpd.LoggingMiddleware(
@@ -55,12 +58,12 @@ func main() {
 	)
 
 	httpServer := &http.Server{
-		Addr:    ":8080",
+		Addr:    fmt.Sprintf(":%d", cfg.HTTPPort),
 		Handler: handler,
 	}
 
 	go func() {
-		log.Printf("HTTP server listening on port 8080")
+		log.Printf("HTTP server listening on port %d", cfg.HTTPPort)
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("HTTP server error: %v", err)
 		}
