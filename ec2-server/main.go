@@ -13,6 +13,7 @@ import (
 
 	"github.com/ragavellur/xiao-cam-stream/server/config"
 	httpd "github.com/ragavellur/xiao-cam-stream/server/http"
+	"github.com/ragavellur/xiao-cam-stream/server/mjpeg"
 	"github.com/ragavellur/xiao-cam-stream/server/tcp"
 	"github.com/ragavellur/xiao-cam-stream/server/web"
 	"github.com/ragavellur/xiao-cam-stream/server/ws"
@@ -29,11 +30,8 @@ func main() {
 
 	registry := tcp.NewDeviceRegistry()
 
-	tcpServer := tcp.NewServer(registry, hub)
-	if err := tcpServer.Listen(cfg.TCPPort); err != nil {
-		log.Fatalf("Failed to start TCP server: %v", err)
-	}
-	go tcpServer.Accept()
+	puller := mjpeg.NewPuller(cfg.StreamURL, hub, registry)
+	go puller.Run()
 
 	go func() {
 		ticker := time.NewTicker(5 * time.Second)
@@ -76,8 +74,6 @@ func main() {
 	<-quit
 
 	log.Println("Shutting down...")
-
-	tcpServer.Shutdown()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

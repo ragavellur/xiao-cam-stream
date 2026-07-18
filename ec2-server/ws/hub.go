@@ -54,19 +54,36 @@ func (h *Hub) Run() {
 			h.mu.Unlock()
 
 		case msg := <-h.broadcast:
+			payload := make([]byte, 1+len(msg.Data))
+			payload[0] = msg.FrameType
+			copy(payload[1:], msg.Data)
+
 			h.mu.RLock()
 			clients, ok := h.deviceClients[msg.DeviceID]
+			var stale []*Client
 			if ok {
 				for client := range clients {
 					select {
-					case client.send <- msg.Data:
+					case client.send <- payload:
 					default:
-						close(client.send)
-						delete(clients, client)
+						stale = append(stale, client)
 					}
 				}
 			}
 			h.mu.RUnlock()
+
+			if len(stale) > 0 {
+				h.mu.Lock()
+				for _, client := range stale {
+					if clients, ok := h.deviceClients[client.deviceID]; ok {
+						if _, ok := clients[client]; ok {
+							close(client.send)
+							delete(clients, client)
+						}
+					}
+				}
+				h.mu.Unlock()
+			}
 		}
 	}
 }

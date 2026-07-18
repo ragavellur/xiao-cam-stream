@@ -11,6 +11,7 @@ type Config struct {
 	MaxViewers    int
 	FrameBuffer   int
 	DeviceTimeout int
+	StreamURL     string
 }
 
 func Load() *Config {
@@ -20,6 +21,7 @@ func Load() *Config {
 		MaxViewers:    getEnvInt("MAX_VIEWERS", 50),
 		FrameBuffer:   getEnvInt("FRAME_BUFFER", 30),
 		DeviceTimeout: getEnvInt("DEVICE_TIMEOUT", 10),
+		StreamURL:     getEnvString("STREAM_URL", "http://192.168.200.196/stream"),
 	}
 	return cfg
 }
@@ -34,4 +36,12 @@ func getEnvInt(key string, defaultVal int) int {
 		return defaultVal
 	}
 	return n
+}
+
+func getEnvString(key string, defaultVal string) string {
+	val := os.Getenv(key)
+	if val == "" {
+		return defaultVal
+	}
+	return val
 }
