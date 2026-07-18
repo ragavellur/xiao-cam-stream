@@ -56,6 +56,7 @@
 #define AUDIO_I2S_WS_PIN    -1
 #define AUDIO_I2S_DO_PIN    -1
 #define AUDIO_I2S_DI_PIN    44
+#define AUDIO_I2S_CLK_PIN   43
 
 // WiFi settings
 #define WIFI_CONNECT_TIMEOUT_MS  15000

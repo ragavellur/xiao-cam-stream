@@ -3,7 +3,7 @@
 
 #include "config.h"
 
-void webServerStart(const DeviceConfig* config);
+void webServerStart(const DeviceConfig* config, bool (*startFn)(), void (*stopFn)());
 void webServerStop();
 void webServerHandleClient();
 

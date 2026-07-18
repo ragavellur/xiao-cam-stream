@@ -15,6 +15,9 @@ static const char* TAG = "WEB";
 static WebServer server(80);
 static DeviceConfig currentConfig;
 static bool isApMode = false;
+static bool streamActive = false;
+static bool (*startStreamFn)() = nullptr;
+static void (*stopStreamFn)() = nullptr;
 
 static const char CONFIG_PAGE[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
@@ -156,14 +159,19 @@ h1{font-size:1.5rem;text-align:center;margin-bottom:6px;color:#38bdf8}
 .dot-green{background:#22c55e}.dot-red{background:#ef4444}.dot-yellow{background:#eab308}
 .btn{display:block;width:100%;padding:12px;border:none;border-radius:8px;color:#fff;font-size:0.95rem;cursor:pointer;font-weight:600;text-decoration:none;text-align:center;margin-bottom:10px;transition:background .2s}
 .btn-blue{background:#2563eb}.btn-blue:hover{background:#1d4ed8}
-.btn-orange{background:#ea580c}.btn-orange:hover{background:#c2410c}
+.btn-green{background:#16a34a}.btn-green:hover{background:#15803d}
 .btn-red{background:#dc2626}.btn-red:hover{background:#b91c1c}
+.btn-orange{background:#ea580c}.btn-orange:hover{background:#c2410c}
+.btn:disabled{opacity:0.5;cursor:not-allowed}
+#status-bar{text-align:center;padding:10px;background:#1e293b;border-radius:8px;margin-bottom:16px;font-size:0.85rem;color:#94a3b8;display:none}
+#status-bar.show{display:block}
 </style>
 </head>
 <body>
 <div class="container">
 <h1>&#x1f4f7; XIAO Cam</h1>
 <p class="subtitle">Device Status</p>
+<div id="status-bar"></div>
 <div class="card">
 <h2>Network</h2>
 <div class="stat"><span class="label">WiFi</span><span class="value">%WIFI_SSID%</span></div>
@@ -173,7 +181,7 @@ h1{font-size:1.5rem;text-align:center;margin-bottom:6px;color:#38bdf8}
 <div class="card">
 <h2>Stream</h2>
 <div class="stat"><span class="label">Server</span><span class="value">%STREAM_SRV%:%STREAM_PORT%</span></div>
-<div class="stat"><span class="label">Status</span><span class="value">%STREAM_STATUS%</span></div>
+<div class="stat"><span class="label">Status</span><span class="value" id="streamStatus">%STREAM_STATUS%</span></div>
 <div class="stat"><span class="label">Resolution</span><span class="value">%RESOLUTION%</span></div>
 <div class="stat"><span class="label">Frame Rate</span><span class="value">%FPS% FPS</span></div>
 </div>
@@ -183,9 +191,35 @@ h1{font-size:1.5rem;text-align:center;margin-bottom:6px;color:#38bdf8}
 <div class="stat"><span class="label">Uptime</span><span class="value">%UPTIME%</span></div>
 <div class="stat"><span class="label">Free Heap</span><span class="value">%HEAP% bytes</span></div>
 </div>
+<button class="btn btn-green" id="goLiveBtn" onclick="toggleStream()">&#x1f534; Go Live</button>
 <a href="/config" class="btn btn-blue">&#x2699; Configure</a>
 <a href="/reboot" class="btn btn-red">&#x1f504; Reboot</a>
 </div>
+<script>
+var isLive=%STREAM_LIVE%;
+function updateBtn(){
+var b=document.getElementById('goLiveBtn');
+if(isLive){b.textContent='&#x23f9; Offline';b.className='btn btn-red';}
+else{b.textContent='&#x1f534; Go Live';b.className='btn btn-green';}
+}
+function toggleStream(){
+var bar=document.getElementById('status-bar');
+bar.className='show';bar.textContent=isLive?'Stopping stream...':'Starting stream...';
+var ep=isLive?'/stream/stop':'/stream/start';
+fetch(ep).then(function(r){return r.json()}).then(function(d){
+isLive=d.streaming;updateBtn();
+bar.textContent=isLive?'Stream is LIVE':'Stream stopped';
+setTimeout(function(){bar.className=''},2000);
+}).catch(function(){bar.textContent='Error';bar.className='show';});
+}
+updateBtn();
+setInterval(function(){
+fetch('/api/status').then(function(r){return r.json()}).then(function(d){
+document.getElementById('streamStatus').innerHTML=d.stream_connected?
+'<span class="status-dot dot-green"></span>Connected':
+'<span class="status-dot dot-red"></span>Disconnected';
+});},3000);
+</script>
 </body></html>
 )rawliteral";
 
@@ -252,6 +286,8 @@ static String processStatusPage() {
     } else {
         page.replace("%STREAM_STATUS%", "<span class='status-dot dot-red'></span>Disconnected");
     }
+
+    page.replace("%STREAM_LIVE%", streamActive ? "true" : "false");
 
     page.replace("%RESOLUTION%", String(getResolutionName(currentConfig.camera_res)));
     page.replace("%FPS%", String(currentConfig.fps_target));
@@ -377,6 +413,33 @@ static void handleReboot() {
     ESP.restart();
 }
 
+static void handleStreamStart() {
+    if (streamActive) {
+        server.send(200, "application/json", "{\"streaming\":true}");
+        return;
+    }
+    if (startStreamFn && startStreamFn()) {
+        streamActive = true;
+        ESP_LOGI(TAG, "Stream started via web UI");
+        server.send(200, "application/json", "{\"streaming\":true}");
+    } else {
+        server.send(500, "application/json", "{\"streaming\":false,\"error\":\"failed to start\"}");
+    }
+}
+
+static void handleStreamStop() {
+    if (!streamActive) {
+        server.send(200, "application/json", "{\"streaming\":false}");
+        return;
+    }
+    if (stopStreamFn) {
+        stopStreamFn();
+        streamActive = false;
+        ESP_LOGI(TAG, "Stream stopped via web UI");
+    }
+    server.send(200, "application/json", "{\"streaming\":false}");
+}
+
 static void handleNotFound() {
     if (isApMode) {
         String page = processConfigPage();
@@ -387,9 +450,11 @@ static void handleNotFound() {
     }
 }
 
-void webServerStart(const DeviceConfig* config) {
+void webServerStart(const DeviceConfig* config, bool (*startFn)(), void (*stopFn)()) {
     memcpy(&currentConfig, config, sizeof(DeviceConfig));
     isApMode = !currentConfig.configured;
+    startStreamFn = startFn;
+    stopStreamFn = stopFn;
 
     server.on("/", HTTP_GET, handleRoot);
     server.on("/config", HTTP_GET, handleConfigGet);
@@ -397,6 +462,8 @@ void webServerStart(const DeviceConfig* config) {
     server.on("/scan", HTTP_GET, handleScan);
     server.on("/api/status", HTTP_GET, handleApiStatus);
     server.on("/reboot", HTTP_GET, handleReboot);
+    server.on("/stream/start", HTTP_GET, handleStreamStart);
+    server.on("/stream/stop", HTTP_GET, handleStreamStop);
     server.onNotFound(handleNotFound);
 
     server.enableCORS(true);

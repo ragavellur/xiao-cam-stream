@@ -24,20 +24,13 @@ bool audioInit() {
         .clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(AUDIO_SAMPLE_RATE),
         .slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
         .gpio_cfg = {
-            .mclk = I2S_GPIO_UNUSED,
-            .bclk = I2S_GPIO_UNUSED,
-            .ws = I2S_GPIO_UNUSED,
-            .dout = I2S_GPIO_UNUSED,
+            .clk = (gpio_num_t)AUDIO_I2S_CLK_PIN,
             .din = (gpio_num_t)AUDIO_I2S_DI_PIN,
-            .invert_flags = {
-                .mclk_inv = false,
-                .bclk_inv = false,
-                .ws_inv = false,
-            },
+            .invert_flags = { .clk_inv = false },
         },
     };
 
-    err = i2s_channel_init_pdm_mode(rx_handle, &pdm_cfg);
+    err = i2s_channel_init_pdm_rx_mode(rx_handle, &pdm_cfg);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to init I2S PDM mode: %d", err);
         i2s_del_channel(rx_handle);

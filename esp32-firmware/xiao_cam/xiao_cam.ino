@@ -17,6 +17,7 @@ static DeviceConfig deviceConfig;
 static volatile bool streamRunning = false;
 static TaskHandle_t streamTaskHandle = NULL;
 static unsigned long streamStartTime = 0;
+static bool streamAutoStart = true;
 
 static void streamTask(void* param) {
     ESP_LOGI(TAG, "Stream task started on core %d", xPortGetCoreID());
@@ -83,6 +84,25 @@ static void stopStreamTask() {
     streamDisconnect();
 }
 
+static bool startStream() {
+    if (streamRunning) return true;
+    if (!streamIsConnected()) {
+        ESP_LOGI(TAG, "Connecting to stream server...");
+        if (!streamConnect(deviceConfig.stream_server, deviceConfig.stream_port)) {
+            ESP_LOGW(TAG, "Stream connection failed");
+            return false;
+        }
+    }
+    streamRunning = true;
+    startStreamTask();
+    return true;
+}
+
+static void stopStream() {
+    stopStreamTask();
+    ESP_LOGI(TAG, "Stream stopped");
+}
+
 void setup() {
     Serial.begin(115200);
     delay(1000);
@@ -102,7 +122,7 @@ void setup() {
 
         wifiStartAP();
 
-        webServerStart(&deviceConfig);
+        webServerStart(&deviceConfig, startStream, stopStream);
 
         ESP_LOGI(TAG, "AP mode active. Connect to %s and visit %s", DEFAULT_AP_SSID, DEFAULT_AP_IP);
 
@@ -122,7 +142,7 @@ void setup() {
         ESP_LOGW(TAG, "WiFi connection failed, falling back to AP mode");
         digitalWrite(BUILTIN_LED, HIGH);
         wifiStartAP();
-        webServerStart(&deviceConfig);
+        webServerStart(&deviceConfig, startStream, stopStream);
         while (true) {
             wifiHandleDNS();
             webServerHandleClient();
@@ -133,7 +153,7 @@ void setup() {
     digitalWrite(BUILTIN_LED, LOW);
     ESP_LOGI(TAG, "WiFi connected. IP: %s", WiFi.localIP().toString().c_str());
 
-    webServerStart(&deviceConfig);
+    webServerStart(&deviceConfig, startStream, stopStream);
 
     ESP_LOGI(TAG, "Initializing camera...");
     if (!cameraInit()) {
@@ -153,18 +173,9 @@ void setup() {
 
     cameraSetResolution((framesize_t)deviceConfig.camera_res);
 
-    ESP_LOGI(TAG, "Connecting to stream server %s:%d...", deviceConfig.stream_server, deviceConfig.stream_port);
+    ESP_LOGI(TAG, "Stream server configured: %s:%d (manual start via web UI)", deviceConfig.stream_server, deviceConfig.stream_port);
 
-    if (streamConnect(deviceConfig.stream_server, deviceConfig.stream_port)) {
-        ESP_LOGI(TAG, "Stream connected!");
-        digitalWrite(BUILTIN_LED, HIGH);
-    } else {
-        ESP_LOGW(TAG, "Stream connection failed, will retry in background");
-    }
-
-    startStreamTask();
-
-    ESP_LOGI(TAG, "System ready. Uptime starts now.");
+    ESP_LOGI(TAG, "System ready. Visit device IP to configure stream.");
 }
 
 void loop() {

@@ -2,6 +2,7 @@
 #include <WiFiClient.h>
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_mac.h"
 #include <Arduino.h>
 #include <Preferences.h>
 #include <string.h>
@@ -22,7 +23,7 @@ static const unsigned long MAX_RECONNECT_BACKOFF = 60000;
 
 static void generateDeviceId(char* out, size_t out_len) {
     uint8_t mac[6];
-    esp_efuse_mac_get_default(mac);
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
 
     Preferences prefs;
     prefs.begin(NVS_NAMESPACE, true);
